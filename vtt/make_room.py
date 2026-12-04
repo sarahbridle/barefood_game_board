@@ -333,6 +333,10 @@ def build(lib: Path):
     sx, sy, sw = 335, 44, 930
     # The panel's css also holds the animated flames used behind the After the Unrest scenario
     TAB_ON, TAB_OFF = "#efe7f3", "#cdbcd6"      # chosen tab matches the panel; the others are darker
+    TAB_X0 = sx + 150                              # tabs start here, leaving room for the word Scenarios
+    TAB_STEP = (sx + sw - 6 - TAB_X0) / len(scenarios)
+    label("scen_heading", sx + 4, sy + 2, 140, 30, "Scenarios",
+          "font-size:20px;font-weight:bold;line-height:30px")
     label("scenario_panel", sx, sy + 32, sw, 222, html_=(
         "<div style='padding:8px;font-size:14px'>Choose a scenario above.</div>"),
         css={
@@ -387,7 +391,6 @@ def build(lib: Path):
             unrest_btn = f"scen_btn_{i}"
         panel = ((burn if is_unrest else "")
                  + "<div class='bf-content' style='padding:6px 8px'>"
-                 f"<div style='font-weight:bold;font-size:13px;margin-bottom:4px'>Scenario: {years}</div>"
                  "<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:10px'>"
                  + "".join(cols) + "</div></div>")
         if is_unrest:
@@ -401,7 +404,7 @@ def build(lib: Path):
         # Folder-style tabs on top of the scenario panel. The chosen tab takes the panel's colour and
         # reaches one pixel down over the panel's top edge, so it looks joined to it.
         tab_ids = [f"scen_btn_{k}" for k in range(len(scenarios))]
-        button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 32, period(row["years"]),
+        button(f"scen_btn_{i}", round(TAB_X0 + i * TAB_STEP), sy, round(TAB_STEP) - 6, 32, period(row["years"]),
                [{"func": "SET", "collection": tab_ids, "property": "tabBg", "value": TAB_OFF},
                 {"func": "SET", "collection": tab_ids, "property": "tabWeight", "value": "normal"},
                 {"func": "SET", "collection": tab_ids, "property": "tabShadow", "value": "none"},
@@ -423,17 +426,24 @@ def build(lib: Path):
                                          "layer": 2})
 
     # Rounds
-    rx, ry, rw = 335, 310, 310
+    # Each round is a yellow panel with its title at the top and its Crises and Interventions
+    # boxes inside. The boxes are drawn 15% larger (scale), so the cards in them are easier to read.
+    rx, ry, rw, rh = 335, 300, 310, 690
+    RS = 1.15
+    box_w, box_h = rw - 6 - 12, (rh - 34 - 3 * 6) / 2          # on-screen size of each box
+    in_w, in_h = box_w / RS, box_h / RS                        # its size before scaling
     for r in range(3):
         x = rx + r * rw
-        label(f"round_{r+1}_label", x, ry, rw - 6, 26, f"Round {r+1}: {period(scenarios.iloc[r]['years'])}",
-              "font-size:17px;font-weight:bold;text-align:center;line-height:26px;"
-              "background:#fff0cd;border:1px solid black;border-radius:5px")
-        for k, (name, yy, bg) in enumerate((("Crises", ry + 32, "#ffdede"),
-                                            ("Interventions", ry + 32 + CARD_H + 18, "#deffe5"))):
-            add({"type": "holder", "id": f"round_{r+1}_{name.lower()}", "x": x, "y": yy,
-                 "width": rw - 6, "height": CARD_H + 2 * HOLDER_PAD, "text": name,
-                 "color": bg, "stackOffsetX": 34, "alignChildren": True,
+        label(f"round_{r+1}_label", x, ry, rw - 6, rh, html_=(
+            f"<div style='font-size:17px;font-weight:bold;text-align:center;line-height:30px'>"
+            f"Round {r+1}: {html.escape(period(scenarios.iloc[r]['years']))}</div>"),
+            css="background:#fff0cd;border:1px solid black;border-radius:8px", layer=-4)
+        for k, (name, bg) in enumerate((("Crises", "#ffdede"), ("Interventions", "#deffe5"))):
+            add({"type": "holder", "id": f"round_{r+1}_{name.lower()}",
+                 "x": round(x + 6, 2), "y": round(ry + 34 + k * (box_h + 6), 2),
+                 "width": round(in_w, 2), "height": round(in_h, 2), "scale": RS,
+                 "css": "transform-origin:0 0", "text": name, "color": bg,
+                 "stackOffsetX": round((in_w - 2 * HOLDER_PAD - CARD_W) / 3, 2), "alignChildren": True,
                  "dropTarget": {"type": "card"}})
 
     # Negotiating table: a wooden table that covers the rounds during the negotiation phase.
@@ -546,12 +556,12 @@ def build(lib: Path):
     widgets["neg_close"]["layer"] = 2
     open_table = [{"func": "SET", "collection": [i], "property": "x", "value": widgets[i]["x"] - HIDE}
                   for i in table_ids]
-    button("neg_open", TX, TY + 32 + 2 * (CARD_H + 2 * HOLDER_PAD) + 18 + 12, 300, 40, "Negotiation phase",
+    button("neg_open", 5, 944, 320, 46, "Negotiation phase",
            open_table, css="font-size:16px;font-weight:bold;background:#8f5a2e;border-color:#5a361a")
 
     # Stakeholders and tokens (bottom left)
     top = 55 + CARD_H + 2 * HOLDER_PAD + (per_cr - 1) * step + 12
-    box_h = (995 - top) / len(STAKEHOLDERS)
+    box_h = (936 - top) / len(STAKEHOLDERS)          # leaves room for the Negotiation phase button below
     for i, (name, (fin, pol)) in enumerate(STAKEHOLDERS.items()):
         y = round(top + i * box_h)
         sid = "sh_" + "".join(c for c in name.lower() if c.isalnum())
@@ -565,7 +575,7 @@ def build(lib: Path):
         for t in range(fin):
             token(f"{sid}_fin_{t}", "fin", 195 + t * 22, y + 6, 500 + t)
         for t in range(pol):
-            token(f"{sid}_pol_{t}", "pol", 195 + t * 22, y + 30, 500 + t)
+            token(f"{sid}_pol_{t}", "pol", 195 + t * 22, y + 27, 500 + t)
 
     # Scales and civil unrest (bottom right), drawn like the mural:
     # a red-to-green bar per scale with a draggable white marker (13 positions, 0 to 12),
