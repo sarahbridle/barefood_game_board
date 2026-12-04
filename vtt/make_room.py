@@ -445,7 +445,7 @@ def build(lib: Path):
         {"func": "IF", "condition": "${hit}",
          "thenRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#ff8080;padding:3px 6px;border-radius:4px'>"
-                                   "<b>Rolled ${r} against ${thr}: civil unrest is triggered</b></div>"},
+                                   "<b>Rolled ${r} against ${thr}: civil unrest is triggered and we play the After the Unrest scenario</b></div>"},
                          *fire_show],
          "elseRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#a8f0c4;padding:3px 6px;border-radius:4px'>"
@@ -455,10 +455,10 @@ def build(lib: Path):
         *reset,
         {"func": "CLICK", "collection": ["calc_unrest"]},
         {"func": "SET", "collection": ["roll_result"], "property": "html",
-         "value": "Roll two dice. If the ring is higher than the roll, civil unrest is triggered."},
+         "value": "Roll two dice. If the ring is higher than the roll, civil unrest is triggered and we play the After the Unrest scenario."},
     ], css="font-size:12px")
-    label("roll_result", x0 + 4, y + 46, 312, 34,
-          html_="Roll two dice. If the ring is higher than the roll, civil unrest is triggered.",
+    label("roll_result", x0 + 4, y + 46, 312, 40,
+          html_="Roll two dice. If the ring is higher than the roll, civil unrest is triggered and we play the After the Unrest scenario.",
           css="font-size:11px;line-height:1.3")
     # Hidden helper that recalculates the threshold; the markers click it when they move
     button("calc_unrest", 2100, 0, 60, 30, "calc", calc)
