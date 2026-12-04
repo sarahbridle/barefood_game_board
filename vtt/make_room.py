@@ -38,6 +38,25 @@ STAKEHOLDERS = {
 }
 STAKEHOLDER_COLOURS = {"Finance": "#9ad47d", "Government": "#ebdb72"}
 
+# Hover descriptions for the scales and stakeholder teams (from the game's rules sheet)
+SCALE_INFO = {
+    "aff": "Affordability of food for those deemed food insecure. This goes beyond a simple measure of food price as it considers incomes as well.",
+    "ava": "Total food available in the UK to meet demand. Food produced and imported, and changes in diet or food waste can impact overall availability.",
+    "suf": "Ratio of food produced domestically vs imported.",
+    "res": "Transport, storage (including refrigeration), energy, farming inputs and cybersecurity impact the physical accessibility of food.",
+    "tru": "The relationship between citizens and the food system, especially the trust between communities and business or government. Trust depends on both the quality of the information AND the likelihood of people believing it.",
+    "unrest": "The violent injury of more than 30,000 people in one year, due to e.g. violent looting, strikes, demonstrations, or crime including hate crime (i.e. roughly one in 2000 people are injured, which is 10 times greater than the number of injuries in the London riots of 2011).",
+}
+STAKEHOLDER_INFO = {
+    "Government": "You are a civil servant within the UK national government. You will need to decide what political leaning the current government in power has and how this impacts your decisions on which policy interventions to support.",
+    "Finance": "You are a major bank who lends to the agriculture sector and wider food system. You are risk averse in that you need to show a return on the investment over a relatively short timeframe.",
+    "Agri-tech & Bio-tech": "You are a high technology company that approaches the food system through the lens of opportunity. You see areas that need technology innovation to improve efficiency.",
+    "Food production": "You can opt for two different food production stakeholders: a large national land owner who manages several farms with a diverse agricultural production base or a smaller and more local farm who focuses more on local supply chains.",
+    "Food distribution": "You are a large logistics and distribution company looking to optimise how you move products around the UK. You focus on transport but also include warehousing and refrigeration.",
+    "Retail": "You can opt for two different retail stakeholders: a multinational/national retailer with several stores in most cities and locations across the UK or a smaller retailer who focuses on local markets and builds links to try and have short supply chains.",
+    "Consumers + Third sector": "You can opt for two different consumer/third sector stakeholders: people living with food insecurity or the average citizen of the UK. You can either play the consumers directly or through a third sector organisation that campaigns on their behalf.",
+}
+
 INDICATORS = [
     ("Food Affordability", "Food affordability", "aff"),
     ("Food Availability", "Food availability", "ava"),
@@ -74,6 +93,27 @@ def label(id, x, y, w, h, text=None, css="", html_=None, layer=None):
     if layer is not None:
         d["layer"] = layer
     return add(d)
+
+
+def info_icon(id, x, y, title, text, place):
+    """A small round "i" that shows a description box while the pointer is over it.
+    place: CSS offsets for the box relative to the icon, e.g. {"right": "0", "bottom": "24px"}."""
+    tip = {"display": "none", "position": "absolute", "width": "300px", "background": "white", "color": "black",
+           "border": "1px solid #333", "border-radius": "6px", "padding": "8px 10px", "font-size": "12.5px",
+           "line-height": "1.35", "font-weight": "normal", "text-align": "left",
+           "box-shadow": "0 4px 14px rgba(0,0,0,0.3)", "white-space": "normal"}
+    tip.update(place)
+    return add({"id": id, "x": x, "y": y, "width": 18, "height": 18, "movable": False, "z": 700,
+                "html": f"<div class='bf-i'>i</div><div class='bf-tip'><b>{html.escape(title)}</b><br>{html.escape(text)}</div>",
+                "css": {
+                    "inline": "overflow:visible;cursor:help;background:transparent",
+                    " .bf-i": {"width": "18px", "height": "18px", "border-radius": "50%", "background": "#1f5fa8",
+                               "color": "white", "font": "bold 12px Georgia, serif", "text-align": "center",
+                               "line-height": "18px"},
+                    " .bf-tip": tip,
+                    ":hover .bf-tip": {"display": "block"},
+                    ":hover": {"z-index": "100000 !important"},
+                }})
 
 
 def button(id, x, y, w, h, text, routine, css=""):
@@ -247,6 +287,8 @@ def build(lib: Path):
               f"background:{STAKEHOLDER_COLOURS.get(name, '#ffffff')};border:2px solid #999;"
               "border-radius:5px;font-size:12px;font-weight:bold;padding:3px 6px;box-sizing:border-box",
               layer=-2)
+        info_icon(f"{sid}_info", 301, y + 4, name, STAKEHOLDER_INFO[name],
+                  {"left": "24px", "top": "0"} if i < 4 else {"left": "24px", "bottom": "0"})
         for t in range(fin):
             add({"id": f"{sid}_fin_{t}", "x": 195 + t * 22, "y": y + 6, "width": 18, "height": 18,
                  "css": "border-radius:50%;background:#ffd400;border:1px solid #9a7d00",
@@ -274,6 +316,7 @@ def build(lib: Path):
     y = top_in + 36
     for _, name, key in INDICATORS:
         label(f"lbl_{key}", x0 + 4, y, 312, 18, name, "font-size:13px;font-weight:bold;line-height:18px")
+        info_icon(f"info_{key}", x0 + 296, y, name, SCALE_INFO[key], {"right": "0", "bottom": "24px"})
         by = y + 19
         label(f"bar_{key}", bar_x, by, bar_w, bar_h, html_=(
             "<div style='position:relative;height:100%'>"
@@ -299,6 +342,8 @@ def build(lib: Path):
     # Civil unrest row: boxes 12 (red, left) to 2 (green, right)
     label("unrest_lbl", x0 + 4, y + 2, 312, 18, "Civil unrest in the UK?",
           "font-size:13px;font-weight:bold;line-height:18px")
+    info_icon("info_unrest", x0 + 296, y + 2, "Civil unrest in the UK", SCALE_INFO["unrest"],
+              {"right": "0", "bottom": "24px"})
     box_w, box_h = 28, 24
     bx0 = x0 + (320 - 11 * box_w) / 2
     ry = y + 22
