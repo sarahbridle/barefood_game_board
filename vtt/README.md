@@ -7,6 +7,8 @@ A version of the Barefood board for [Virtualtabletop.io](https://virtualtabletop
 - `barefood.vtt` is the game room, ready to load.
 - `make_room.py` rebuilds `barefood.vtt` from the CSV files in `library/`.
 
+Every scale and stakeholder team has a small blue **i**: hover over it to read what the scale means or who that team is playing. The text is in `SCALE_INFO` and `STAKEHOLDER_INFO` near the top of `make_room.py`.
+
 ## Running a session
 
 1. Go to `https://virtualtabletop.io/` followed by any room name, for example `https://virtualtabletop.io/barefood-session-1`.
