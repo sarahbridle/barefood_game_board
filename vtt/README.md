@@ -16,7 +16,7 @@ Press **Negotiation phase** (under Round 1) to bring up the wooden **Negotiating
 - Drag intervention cards onto the table. Each card shows its cost as outlined slots: yellow circles for financial tokens, green squares for political tokens.
 - Teams drop their tokens on a card and they snap into the slots. Extra tokens of a kind that is already full go back to their team. A card gets a green frame when every slot is filled.
 - **Fund and add to Round N** moves every fully funded card, with its tokens locked in its slots, into that round's Interventions box. Cards that are not fully funded go back to the Interventions stack and their tokens fly home. Loose tokens left on the table drop into the bin and leave the game. The table then closes.
-- The round number follows the scenario button pressed last (now → 2030 is Round 1, and so on). After the Unrest counts as the round after the one that was being played.
+- The round number follows the scenario button pressed last (Now → 2030 is Round 1, and so on). After the Unrest counts as the round after the one that was being played.
 - **Close table (keep cards)** hides the table without funding anything. Cards stay on it for next time.
 
 ## Running a session

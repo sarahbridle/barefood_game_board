@@ -140,6 +140,12 @@ def button(id, x, y, w, h, text, routine, css=""):
                 "text": text, "css": css, "clickRoutine": routine})
 
 
+def period(v):
+    """A scenario's time period as shown on the board, starting with a capital (e.g. "Now \u2192 2030")."""
+    t = clean(v)
+    return t[:1].upper() + t[1:]
+
+
 def clean(v):
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return ""
@@ -374,7 +380,7 @@ def build(lib: Path):
             body = html.escape(clean(row[f"summary{j}"])).replace("\n\n", "<br>").replace("\n", " ")
             cols.append(f"<div><div style='font-weight:bold;font-size:11px;margin-bottom:3px'>{head}</div>"
                         f"<div style='font-size:8.6px;line-height:1.22'>{body}</div></div>")
-        years = html.escape(clean(row["years"]))
+        years = html.escape(period(row["years"]))
         is_unrest = "unrest" in clean(row["years"]).lower()
         if is_unrest:
             unrest_btn = f"scen_btn_{i}"
@@ -391,7 +397,7 @@ def build(lib: Path):
         set_round += [{"func": "SET", "collection": ["neg_table"], "property": "round", "value": "${rr}"},
                       {"func": "SET", "collection": ["neg_commit"], "property": "text",
                        "value": "Fund and add to Round ${rr}"}]
-        button(f"scen_btn_{i}", round(sx + i * bw), sy, round(bw) - 4, 28, clean(row["years"]),
+        button(f"scen_btn_{i}", round(sx + i * bw), sy, round(bw) - 4, 28, period(row["years"]),
                [{"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
                 *set_round],
                css="background:#c9b7d2;color:black;font-size:13px;border-radius:5px")
@@ -400,7 +406,7 @@ def build(lib: Path):
     rx, ry, rw = 335, 310, 310
     for r in range(3):
         x = rx + r * rw
-        label(f"round_{r+1}_label", x, ry, rw - 6, 26, f"Round {r+1}: {clean(scenarios.iloc[r]['years'])}",
+        label(f"round_{r+1}_label", x, ry, rw - 6, 26, f"Round {r+1}: {period(scenarios.iloc[r]['years'])}",
               "font-size:17px;font-weight:bold;text-align:center;line-height:26px;"
               "background:#fff0cd;border:1px solid black;border-radius:5px")
         for k, (name, yy, bg) in enumerate((("Crises", ry + 32, "#ffdede"),
