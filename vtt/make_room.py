@@ -414,7 +414,7 @@ def build(lib: Path):
                css=("background:${PROPERTY tabBg};color:black;font-size:13px;font-weight:${PROPERTY tabWeight};"
                     "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;box-shadow:none;"
                     "outline:none;padding:0 6px 4px 6px"))
-        widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "z": 900})
+        widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "layer": 2})
 
     # Rounds
     rx, ry, rw = 335, 310, 310
