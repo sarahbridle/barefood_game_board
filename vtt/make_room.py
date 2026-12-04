@@ -404,17 +404,20 @@ def build(lib: Path):
         button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 33, period(row["years"]),
                [{"func": "SET", "collection": tab_ids, "property": "tabBg", "value": TAB_OFF},
                 {"func": "SET", "collection": tab_ids, "property": "tabWeight", "value": "normal"},
-                {"func": "SET", "collection": tab_ids, "property": "height", "value": 33},
+                {"func": "SET", "collection": tab_ids, "property": "tabShadow", "value": "none"},
                 {"func": "SET", "collection": "thisButton", "property": "tabBg", "value": TAB_ON},
                 {"func": "SET", "collection": "thisButton", "property": "tabWeight", "value": "bold"},
-                # the chosen tab reaches a few pixels into the panel to hide the panel's top edge
-                {"func": "SET", "collection": "thisButton", "property": "height", "value": 37},
+                # The chosen tab's sides stop exactly on the panel's top edge; a strip of panel colour
+                # just below the tab hides that edge, so tab and panel share one outline.
+                {"func": "SET", "collection": "thisButton", "property": "tabShadow",
+                 "value": f"0 3px 0 0 {TAB_ON}"},
                 {"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
                 *set_round],
                css=("background:${PROPERTY tabBg};color:black;font-size:13px;font-weight:${PROPERTY tabWeight};"
-                    "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;box-shadow:none;"
-                    "outline:none;padding:0 6px 4px 6px"))
-        widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "layer": 2})
+                    "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;"
+                    "box-shadow:${PROPERTY tabShadow};outline:none;padding:0 6px"))
+        widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "tabShadow": "none",
+                                         "layer": 2})
 
     # Rounds
     rx, ry, rw = 335, 310, 310
