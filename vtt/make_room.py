@@ -342,10 +342,11 @@ def build(lib: Path):
     TAB_STEP = (sx + sw - 6 - TAB_X0) / len(scenarios)
     label("scen_heading", sx + 4, sy + 2, 140, 30, "Scenarios",
           "font-size:20px;font-weight:bold;line-height:30px")
+    PANEL_LOOK = "background:#efe7f3;border:2px solid #333;border-radius:6px;overflow:hidden"
     label("scenario_panel", sx, sy + 32, sw, 214, html_=(
         "<div style='padding:8px;font-size:14px'>Choose a scenario above.</div>"),
         css={
-            "inline": "background:#efe7f3;border:2px solid #333;border-radius:6px;overflow:hidden",
+            "inline": PANEL_LOOK,
             " .bf-burn": {"position": "absolute", "inset": "0", "pointer-events": "none", "overflow": "hidden"},
             " .bf-glow": {"position": "absolute", "left": "0", "right": "0", "bottom": "0", "height": "100%",
                           "background": "linear-gradient(to top, rgba(255,90,0,0.55) 0%, rgba(255,150,40,0.30) 30%, "
@@ -429,6 +430,14 @@ def build(lib: Path):
                     "box-shadow:${PROPERTY tabShadow};outline:none;padding:0 6px"))
         widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "tabShadow": "none",
                                          "layer": 2})
+        # Hover preview: while the pointer is over this tab, a copy of the panel showing this
+        # scenario covers the real panel; it disappears again when the pointer moves away.
+        flame_css = {k: v for k, v in widgets["scenario_panel"]["css"].items() if k != "inline"}
+        add({"id": f"scen_preview_{i}", "x": sx, "y": sy + 32, "width": sw, "height": 214,
+             "movable": False, "clickable": False, "layer": 1, "z": 9000, "html": panel,
+             "css": {"inline": "display:none;pointer-events:none;" + PANEL_LOOK,
+                     f"#w_scen__btn__{i}:hover ~ ${{THIS}}": {"display": "block !important"},
+                     **flame_css}})
 
     # Rounds
     # Each round is a yellow panel with its title at the top and its Crises and Interventions
