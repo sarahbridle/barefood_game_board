@@ -256,82 +256,102 @@ def build(lib: Path):
                  "css": "border-radius:3px;background:#34c759;border:1px solid #1d7a35",
                  "z": 500 + t})
 
-    # Scales and civil unrest (bottom right)
+    # Scales and civil unrest (bottom right), drawn like the mural:
+    # a red-to-green bar per scale with a draggable white marker (13 positions, 0 to 12),
+    # and a row of boxes 12 to 2 with a red ring marking the civil unrest threshold.
     top_in = 55 + CARD_H + 2 * HOLDER_PAD + (per_in - 1) * step + 12
     x0 = 1275
     label("scales_head", x0, top_in, 320, 30, html_=(
-        "<div style='background:linear-gradient(90deg,#ff5d5d,#5dff7b);border:1px solid black;"
-        "border-radius:6px;text-align:center;font-weight:bold;font-size:16px;line-height:28px'>Scales</div>"))
+        "<div style='background:linear-gradient(90deg,#f4a09a,#e8d9a8,#b9dca0);border:1px solid black;"
+        "border-radius:6px;text-align:center;font-weight:bold;font-size:17px;line-height:28px'>Scales</div>"))
+
+    bar_x, bar_w, bar_h = x0 + 8, 304, 22
+    mk = 22                                   # marker diameter
+    slot = (bar_w - 8 - mk) / 12              # distance between the 13 marker positions
+    mk_x0 = bar_x + 4                         # marker x at score 0
     calc = ["// Civil unrest threshold, as in the Streamlit app: 12 - int(average * 10 / 12)"]
-    for n, (_, name, key) in enumerate(INDICATORS):
-        y = top_in + 36 + n * 33
-        label(f"lbl_{key}", x0, y, 170, 30, name, "font-size:13px;line-height:30px")
-        sw_id = f"score_{key}"
-        add({"id": sw_id, "x": x0 + 210, "y": y, "width": 50, "height": 30, "movable": False,
-             "score": 6, "text": 6,
-             "css": "font-size:18px;font-weight:bold;text-align:center;line-height:30px;"
-                    "background:white;border:1px solid #444;border-radius:4px"})
-        for sign, bx, limit, fn in (("-", x0 + 175, 0, "max"), ("+", x0 + 265, 12, "min")):
-            button(f"{key}_{'minus' if sign == '-' else 'plus'}", bx, y, 30, 30,
-                   "−" if sign == "-" else "+", [
-                       f"var v = ${{PROPERTY score OF {sw_id}}} {sign} 1",
-                       f"var v = {fn} ${{v}} {limit}",
-                       {"func": "SET", "collection": [sw_id], "property": "score", "value": "${v}"},
-                       {"func": "SET", "collection": [sw_id], "property": "text", "value": "${v}"},
-                       {"func": "CLICK", "collection": ["calc_unrest"]},
-                   ], css="font-size:18px;padding:0")
-        calc.append(f"var {key} = ${{PROPERTY score OF {sw_id}}}")
+    reset = []
+    y = top_in + 36
+    for _, name, key in INDICATORS:
+        label(f"lbl_{key}", x0 + 4, y, 312, 18, name, "font-size:13px;font-weight:bold;line-height:18px")
+        by = y + 19
+        label(f"bar_{key}", bar_x, by, bar_w, bar_h, html_=(
+            "<div style='position:relative;height:100%'>"
+            "<div style='position:absolute;left:8px;right:8px;top:50%;border-top:1px dashed #333'></div>"
+            "<div style='position:absolute;left:2px;top:-1px;font-size:13px;color:#333'>&#8592;</div>"
+            "<div style='position:absolute;right:2px;top:-1px;font-size:13px;color:#333'>&#8594;</div>"
+            "<div style='position:absolute;left:50%;top:3px;bottom:3px;border-left:1.5px solid #333'></div>"
+            "</div>"),
+            css="background:linear-gradient(90deg,#ee7b62,#d9a56a,#8fbf5a);border:1px solid #333;box-sizing:border-box",
+            layer=-1)
+        mid = round(mk_x0 + 6 * slot, 2)
+        add({"id": f"mark_{key}", "x": mid, "y": by, "width": mk, "height": mk, "z": 600,
+             "css": "border-radius:50%;background:white;border:1.5px solid #222;box-sizing:border-box",
+             "grid": [{"x": slot, "y": 1000, "offsetX": mk_x0, "offsetY": by}],
+             "dragLimit": {"minX": mk_x0, "maxX": round(mk_x0 + 12 * slot, 2), "minY": by, "maxY": by},
+             "xChangeRoutine": [{"func": "CLICK", "collection": ["calc_unrest"]}]})
+        calc += [f"var {key} = ${{PROPERTY x OF mark_{key}}} - {mk_x0}",
+                 f"var {key} = ${{{key}}} / {slot}",
+                 f"var {key} = round ${{{key}}}"]
+        reset.append({"func": "SET", "collection": [f"mark_{key}"], "property": "x", "value": mid})
+        y += 46
+
+    # Civil unrest row: boxes 12 (red, left) to 2 (green, right)
+    label("unrest_lbl", x0 + 4, y + 2, 312, 18, "Civil unrest in the UK?",
+          "font-size:13px;font-weight:bold;line-height:18px")
+    box_w, box_h = 28, 24
+    bx0 = x0 + (320 - 11 * box_w) / 2
+    ry = y + 22
+    for i, n in enumerate(range(12, 1, -1)):
+        hue = round(120 * i / 10)
+        label(f"unrest_box_{n}", round(bx0 + i * box_w, 2), ry, box_w, box_h, str(n),
+              f"background:hsl({hue},65%,62%);border:1px solid #fff;box-sizing:border-box;color:white;"
+              "font-weight:bold;font-size:13px;text-align:center;line-height:22px", layer=-1)
+    ring = 30
+    ring_x0 = round(bx0 + (box_w - ring) / 2, 2)
+    ring_y = ry + (box_h - ring) / 2
+    add({"id": "unrest_ring", "x": round(ring_x0 + 5 * box_w, 2), "y": ring_y, "width": ring, "height": ring, "z": 650,
+         "css": "border-radius:50%;border:3px solid #c40000;background:transparent;box-sizing:border-box",
+         "grid": [{"x": box_w, "y": 1000, "offsetX": ring_x0, "offsetY": ring_y}],
+         "dragLimit": {"minX": ring_x0, "maxX": round(ring_x0 + 10 * box_w, 2), "minY": ring_y, "maxY": ring_y}})
     calc += ["var s = ${aff} + ${ava}", "var s = ${s} + ${suf}", "var s = ${s} + ${res}",
              "var s = ${s} + ${tru}", "var t = ${s} / 6", "var t = floor ${t}", "var thr = 12 - ${t}",
-             {"func": "SET", "collection": ["unrest_thr"], "property": "score", "value": "${thr}"},
-             {"func": "SET", "collection": ["unrest_thr"], "property": "text", "value": "${thr}"}]
+             "// box index: 12 is the first box, 2 the last",
+             "var i = 12 - ${thr}", f"var rx = ${{i}} * {box_w}", f"var rx = ${{rx}} + {ring_x0}",
+             {"func": "SET", "collection": ["unrest_ring"], "property": "x", "value": "${rx}"}]
 
-    y = top_in + 36 + 5 * 33 + 6
-    label("unrest_lbl", x0, y, 170, 34, "Civil unrest threshold", "font-size:13px;font-weight:bold;line-height:34px")
-    add({"id": "unrest_thr", "x": x0 + 210, "y": y, "width": 50, "height": 34, "movable": False,
-         "score": 7, "text": 7,
-         "css": "font-size:20px;font-weight:bold;text-align:center;line-height:34px;"
-                "background:#ff6666;border:1px solid black;border-radius:4px"})
-    for sign, bx, limit, fn in (("-", x0 + 175, 2, "max"), ("+", x0 + 265, 12, "min")):
-        button(f"thr_{'minus' if sign == '-' else 'plus'}", bx, y + 2, 30, 30,
-               "−" if sign == "-" else "+", [
-                   f"var v = ${{PROPERTY score OF unrest_thr}} {sign} 1",
-                   f"var v = {fn} ${{v}} {limit}",
-                   {"func": "SET", "collection": ["unrest_thr"], "property": "score", "value": "${v}"},
-                   {"func": "SET", "collection": ["unrest_thr"], "property": "text", "value": "${v}"},
-               ], css="font-size:18px;padding:0")
-
-    y += 44
-    add({"type": "dice", "id": "die1", "x": x0, "y": y, "width": 50, "height": 50, "activeFace": 2})
-    add({"type": "dice", "id": "die2", "x": x0 + 58, "y": y, "width": 50, "height": 50, "activeFace": 3})
-    button("roll", x0 + 120, y + 5, 90, 40, "Roll!", [
+    y = ry + box_h + 10
+    add({"type": "dice", "id": "die1", "x": x0 + 4, "y": y, "width": 40, "height": 40, "activeFace": 2})
+    add({"type": "dice", "id": "die2", "x": x0 + 50, "y": y, "width": 40, "height": 40, "activeFace": 3})
+    button("roll", x0 + 100, y + 2, 90, 36, "Roll!", [
         {"func": "CLICK", "collection": ["die1", "die2"]},
         "var d1 = ${PROPERTY value OF die1}",
         "var d2 = ${PROPERTY value OF die2}",
         "var r = ${d1} + ${d2}",
-        "var thr = ${PROPERTY score OF unrest_thr}",
+        "// The threshold is wherever the red ring sits, so a facilitator's override counts",
+        f"var i = ${{PROPERTY x OF unrest_ring}} - {ring_x0}",
+        f"var i = ${{i}} / {box_w}",
+        "var i = round ${i}",
+        "var thr = 12 - ${i}",
         "var hit = ${thr} > ${r}",
         {"func": "IF", "condition": "${hit}",
          "thenRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
-                          "value": "<div style='background:#ff6666;padding:4px;border-radius:4px'>"
-                                   "<b>Rolled ${r}, threshold ${thr}: civil unrest is triggered</b></div>"}],
+                          "value": "<div style='background:#ff8080;padding:3px 6px;border-radius:4px'>"
+                                   "<b>Rolled ${r} against ${thr}: civil unrest is triggered</b></div>"}],
          "elseRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
-                          "value": "<div style='background:#93ffc2;padding:4px;border-radius:4px'>"
-                                   "<b>Rolled ${r}, threshold ${thr}: no civil unrest</b></div>"}]},
+                          "value": "<div style='background:#a8f0c4;padding:3px 6px;border-radius:4px'>"
+                                   "<b>Rolled ${r} against ${thr}: no civil unrest</b></div>"}]},
     ], css="font-size:16px;font-weight:bold")
-    button("reset_scales", x0 + 218, y + 5, 100, 40, "Reset scales", [
-        *[{"func": "SET", "collection": [f"score_{k}" for _, _, k in INDICATORS], "property": p, "value": 6}
-          for p in ("score", "text")],
+    button("reset_scales", x0 + 198, y + 2, 118, 36, "Reset scales", [
+        *reset,
         {"func": "CLICK", "collection": ["calc_unrest"]},
-        {"func": "SET", "collection": ["roll_result"], "property": "html", "value": ""},
+        {"func": "SET", "collection": ["roll_result"], "property": "html",
+         "value": "Roll two dice. If the ring is higher than the roll, civil unrest is triggered."},
     ], css="font-size:12px")
-
-    y += 58
-    label("roll_result", x0, y, 320, 34, html_="", css="font-size:12px")
-    label("roll_rule", x0, y + 36, 320, 34,
-          "Roll two dice. If the threshold is higher than the roll, civil unrest is triggered.",
-          "font-size:11px;line-height:1.3")
-    # Hidden helper that recalculates the threshold; scale buttons click it
+    label("roll_result", x0 + 4, y + 46, 312, 34,
+          html_="Roll two dice. If the ring is higher than the roll, civil unrest is triggered.",
+          css="font-size:11px;line-height:1.3")
+    # Hidden helper that recalculates the threshold; the markers click it when they move
     button("calc_unrest", 2100, 0, 60, 30, "calc", calc)
 
     return n_cr, n_in
