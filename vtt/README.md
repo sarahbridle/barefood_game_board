@@ -11,7 +11,7 @@ Hover over the name of any scale or stakeholder team (they have a dotted underli
 
 ## Negotiation phase
 
-Press **Negotiation phase** (under Round 1) to bring up the wooden **Negotiating table** over the rounds.
+Press **Negotiation phase** (under the stakeholder teams) to bring up the wooden **Negotiating table** over the rounds.
 
 - Drag intervention cards onto the table. Each card shows its cost as outlined slots: yellow circles for financial tokens, green squares for political tokens.
 - Teams drop their tokens on a card and they snap into the slots. Extra tokens of a kind that is already full go back to their team. A card gets a green frame when every slot is filled.
