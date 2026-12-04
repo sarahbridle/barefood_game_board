@@ -434,7 +434,10 @@ def build(lib: Path):
         # scenario covers the real panel; it disappears again when the pointer moves away.
         flame_css = {k: v for k, v in widgets["scenario_panel"]["css"].items() if k != "inline"}
         add({"id": f"scen_preview_{i}", "x": sx, "y": sy + 32, "width": sw, "height": 214,
-             "movable": False, "clickable": False, "layer": 1, "z": 9000, "html": panel,
+             "movable": False, "clickable": False, "layer": 1, "z": 9000,
+             "html": panel + ("<div style='position:absolute;right:8px;bottom:6px;z-index:2;background:#333;"
+                              "color:white;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:10px'>"
+                              f"Preview: {years}. Click the tab to choose it</div>"),
              "css": {"inline": "display:none;pointer-events:none;" + PANEL_LOOK,
                      f"#w_scen__btn__{i}:hover ~ ${{THIS}}": {"display": "block !important"},
                      **flame_css}})
