@@ -332,6 +332,7 @@ def build(lib: Path):
     # Scenario: one shared panel, four buttons that switch it
     sx, sy, sw = 335, 44, 930
     # The panel's css also holds the animated flames used behind the After the Unrest scenario
+    TAB_ON, TAB_OFF = "#efe7f3", "#cdbcd6"      # chosen tab matches the panel; the others are darker
     label("scenario_panel", sx, sy + 32, sw, 222, html_=(
         "<div style='padding:8px;font-size:14px'>Choose a scenario above.</div>"),
         css={
@@ -397,10 +398,20 @@ def build(lib: Path):
         set_round += [{"func": "SET", "collection": ["neg_table"], "property": "round", "value": "${rr}"},
                       {"func": "SET", "collection": ["neg_commit"], "property": "text",
                        "value": "Fund and add to Round ${rr}"}]
-        button(f"scen_btn_{i}", round(sx + i * bw), sy, round(bw) - 4, 28, period(row["years"]),
-               [{"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
+        # Folder-style tabs on top of the scenario panel. The chosen tab takes the panel's colour and
+        # reaches one pixel down over the panel's top edge, so it looks joined to it.
+        tab_ids = [f"scen_btn_{k}" for k in range(len(scenarios))]
+        button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 33, period(row["years"]),
+               [{"func": "SET", "collection": tab_ids, "property": "tabBg", "value": TAB_OFF},
+                {"func": "SET", "collection": tab_ids, "property": "tabWeight", "value": "normal"},
+                {"func": "SET", "collection": "thisButton", "property": "tabBg", "value": TAB_ON},
+                {"func": "SET", "collection": "thisButton", "property": "tabWeight", "value": "bold"},
+                {"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
                 *set_round],
-               css="background:#c9b7d2;color:black;font-size:13px;border-radius:5px")
+               css=("background:${PROPERTY tabBg};color:black;font-size:13px;font-weight:${PROPERTY tabWeight};"
+                    "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;box-shadow:none;"
+                    "padding:0 6px"))
+        widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "z": 900})
 
     # Rounds
     rx, ry, rw = 335, 310, 310
