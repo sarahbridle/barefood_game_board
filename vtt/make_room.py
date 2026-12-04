@@ -320,6 +320,68 @@ def build(lib: Path):
              "var i = 12 - ${thr}", f"var rx = ${{i}} * {box_w}", f"var rx = ${{rx}} + {ring_x0}",
              {"func": "SET", "collection": ["unrest_ring"], "property": "x", "value": "${rx}"}]
 
+    # Fire that sweeps up over the whole board when civil unrest is triggered
+    import random
+    rnd = random.Random(7)
+    flames = []
+    for i in range(30):
+        w = rnd.randint(140, 260)
+        left = round(-80 + i * 1700 / 30 + rnd.randint(-25, 25))
+        h = rnd.randint(55, 95)
+        flames.append(
+            f"<div class='bf-flame' style='left:{left}px;width:{w}px;height:{h}%;"
+            f"animation-delay:{rnd.randint(0, 300)}ms;animation-duration:{rnd.randint(260, 520)}ms'></div>")
+    embers = []
+    for i in range(40):
+        embers.append(
+            f"<div class='bf-ember' style='left:{rnd.randint(0, 1600)}px;"
+            f"animation-delay:{rnd.randint(300, 2200)}ms;animation-duration:{rnd.randint(1200, 2200)}ms'></div>")
+    fire_html = ("<div class='bf-fire'><div class='bf-wall'></div>" + "".join(flames) + "".join(embers) +
+                 "</div><div class='bf-msg'>Civil unrest</div>")
+    add({"id": "fire_overlay", "x": 2200, "y": 0, "width": 1600, "height": 1000, "z": 99999, "layer": 10,
+         "movable": False, "clickable": False, "html": "",
+         "css": {
+             "inline": "pointer-events:none;background:transparent;overflow:hidden",
+             " .bf-fire": {"position": "absolute", "inset": "0", "animation": "bfRise 4s ease-in-out forwards"},
+             " .bf-wall": {"position": "absolute", "left": "0", "right": "0", "bottom": "0", "height": "100%",
+                           "background": "linear-gradient(to top, #ffe9a0 0%, #ffb000 18%, #ff5a00 45%, "
+                                         "rgba(200,20,0,0.85) 70%, rgba(80,0,0,0) 100%)"},
+             " .bf-flame": {"position": "absolute", "bottom": "60%", "border-radius": "50% 50% 30% 30% / 70% 70% 30% 30%",
+                            "background": "radial-gradient(ellipse at 50% 85%, #fff5b8 0%, #ffc000 25%, "
+                                          "#ff5000 55%, rgba(255,40,0,0) 72%)",
+                            "filter": "blur(6px)", "mix-blend-mode": "screen", "transform-origin": "50% 100%",
+                            "animation-name": "bfFlicker", "animation-iteration-count": "infinite",
+                            "animation-direction": "alternate", "animation-timing-function": "ease-in-out"},
+             " .bf-ember": {"position": "absolute", "bottom": "40%", "width": "6px", "height": "6px",
+                            "border-radius": "50%", "background": "#ffd36b", "box-shadow": "0 0 8px #ff8a00",
+                            "opacity": "0", "animation-name": "bfEmber", "animation-iteration-count": "1",
+                            "animation-fill-mode": "forwards"},
+             " .bf-msg": {"position": "absolute", "left": "0", "right": "0", "top": "42%", "text-align": "center",
+                          "font-size": "90px", "font-weight": "bold", "color": "white",
+                          "text-shadow": "0 0 20px #000, 0 0 40px #7a0000", "opacity": "0",
+                          "animation": "bfMsg 4s ease-in-out forwards"},
+             "@keyframes bfRise": {"0%": {"transform": "translateY(100%)", "opacity": "1"},
+                                   "30%": {"transform": "translateY(0%)", "opacity": "1"},
+                                   "72%": {"transform": "translateY(0%)", "opacity": "1"},
+                                   "100%": {"transform": "translateY(-8%)", "opacity": "0"}},
+             "@keyframes bfFlicker": {"0%": {"transform": "scale(1, 1) skewX(-3deg)"},
+                                      "100%": {"transform": "scale(1.12, 0.88) skewX(4deg)"}},
+             "@keyframes bfEmber": {"0%": {"transform": "translateY(0)", "opacity": "0"},
+                                    "15%": {"opacity": "1"},
+                                    "100%": {"transform": "translateY(-500px) translateX(40px)", "opacity": "0"}},
+             "@keyframes bfMsg": {"0%": {"opacity": "0", "transform": "scale(0.8)"},
+                                  "30%": {"opacity": "1", "transform": "scale(1)"},
+                                  "72%": {"opacity": "1", "transform": "scale(1)"},
+                                  "100%": {"opacity": "0", "transform": "scale(1.05)"}},
+         }})
+    fire_show = [
+        {"func": "SET", "collection": ["fire_overlay"], "property": "x", "value": 0},
+        {"func": "SET", "collection": ["fire_overlay"], "property": "html", "value": fire_html},
+        {"func": "DELAY", "milliseconds": 4100},
+        {"func": "SET", "collection": ["fire_overlay"], "property": "html", "value": ""},
+        {"func": "SET", "collection": ["fire_overlay"], "property": "x", "value": 2200},
+    ]
+
     y = ry + box_h + 10
     add({"type": "dice", "id": "die1", "x": x0 + 4, "y": y, "width": 40, "height": 40, "activeFace": 2})
     add({"type": "dice", "id": "die2", "x": x0 + 50, "y": y, "width": 40, "height": 40, "activeFace": 3})
@@ -337,7 +399,8 @@ def build(lib: Path):
         {"func": "IF", "condition": "${hit}",
          "thenRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#ff8080;padding:3px 6px;border-radius:4px'>"
-                                   "<b>Rolled ${r} against ${thr}: civil unrest is triggered</b></div>"}],
+                                   "<b>Rolled ${r} against ${thr}: civil unrest is triggered</b></div>"},
+                         *fire_show],
          "elseRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#a8f0c4;padding:3px 6px;border-radius:4px'>"
                                    "<b>Rolled ${r} against ${thr}: no civil unrest</b></div>"}]},
