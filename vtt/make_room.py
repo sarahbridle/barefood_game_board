@@ -112,7 +112,7 @@ def info_icon(id, x, y, title, text, place):
                                "line-height": "18px"},
                     " .bf-tip": tip,
                     ":hover .bf-tip": {"display": "block"},
-                    ":hover": {"z-index": "100000 !important"},
+                    ":hover": {"z-index": "2000000000 !important"},
                 }})
 
 
