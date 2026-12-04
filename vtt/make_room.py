@@ -269,7 +269,7 @@ def build(lib: Path):
     rx, ry, rw = 335, 310, 310
     for r in range(3):
         x = rx + r * rw
-        label(f"round_{r+1}_label", x, ry, rw - 6, 26, f"Round {r+1}",
+        label(f"round_{r+1}_label", x, ry, rw - 6, 26, f"Round {r+1}: {clean(scenarios.iloc[r]['years'])}",
               "font-size:17px;font-weight:bold;text-align:center;line-height:26px;"
               "background:#fff0cd;border:1px solid black;border-radius:5px")
         for k, (name, yy, bg) in enumerate((("Crises", ry + 32, "#ffdede"),
