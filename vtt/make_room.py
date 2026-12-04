@@ -95,24 +95,26 @@ def label(id, x, y, w, h, text=None, css="", html_=None, layer=None):
     return add(d)
 
 
-def info_icon(id, x, y, title, text, place):
-    """A small round "i" that shows a description box while the pointer is over it.
-    place: CSS offsets for the box relative to the icon, e.g. {"right": "0", "bottom": "24px"}."""
+def hover_label(id, x, y, w, h, name, desc, place, text_css):
+    """A name that shows a description box while the pointer is over it.
+    The dotted underline and question-mark pointer hint that there is more to read.
+    place: CSS offsets for the box relative to the name, e.g. {"right": "0", "bottom": "22px"}."""
     tip = {"display": "none", "position": "absolute", "width": "300px", "background": "white", "color": "black",
            "border": "1px solid #333", "border-radius": "6px", "padding": "8px 10px", "font-size": "12.5px",
-           "line-height": "1.35", "font-weight": "normal", "text-align": "left",
-           "box-shadow": "0 4px 14px rgba(0,0,0,0.3)", "white-space": "normal"}
+           "line-height": "1.35", "font-weight": "normal", "text-align": "left", "text-decoration": "none",
+           "box-shadow": "0 4px 14px rgba(0,0,0,0.3)", "white-space": "normal", "cursor": "default"}
     tip.update(place)
-    return add({"id": id, "x": x, "y": y, "width": 18, "height": 18, "movable": False, "z": 700,
-                "html": f"<div class='bf-i'>i</div><div class='bf-tip'><b>{html.escape(title)}</b><br>{html.escape(text)}</div>",
+    return add({"id": id, "x": x, "y": y, "width": w, "height": h, "movable": False, "z": 700,
+                "html": f"<span class='bf-name'>{html.escape(name)}</span>"
+                        f"<div class='bf-tip'><b>{html.escape(name)}</b><br>{html.escape(desc)}</div>",
                 "css": {
-                    "inline": "overflow:visible;cursor:help;background:transparent",
-                    " .bf-i": {"width": "18px", "height": "18px", "border-radius": "50%", "background": "#1f5fa8",
-                               "color": "white", "font": "bold 12px Georgia, serif", "text-align": "center",
-                               "line-height": "18px"},
-                    " .bf-tip": tip,
-                    ":hover .bf-tip": {"display": "block"},
+                    "inline": "overflow:visible;background:transparent;" + text_css,
+                    " .bf-name": {"cursor": "help", "text-decoration": "underline dotted #555",
+                                  "text-underline-offset": "3px"},
+                    " .bf-name:hover": {"text-decoration-color": "black"},
+                    " .bf-name:hover + .bf-tip": {"display": "block"},
                     ":hover": {"z-index": "2000000000 !important"},
+                    " .bf-tip": tip,
                 }})
 
 
@@ -283,12 +285,13 @@ def build(lib: Path):
     for i, (name, (fin, pol)) in enumerate(STAKEHOLDERS.items()):
         y = round(top + i * box_h)
         sid = "sh_" + "".join(c for c in name.lower() if c.isalnum())
-        label(sid, 5, y, 320, round(box_h) - 4, name,
+        label(sid, 5, y, 320, round(box_h) - 4, "",
               f"background:{STAKEHOLDER_COLOURS.get(name, '#ffffff')};border:2px solid #999;"
               "border-radius:5px;font-size:12px;font-weight:bold;padding:3px 6px;box-sizing:border-box",
               layer=-2)
-        info_icon(f"{sid}_info", 301, y + 4, name, STAKEHOLDER_INFO[name],
-                  {"left": "24px", "top": "0"} if i < 4 else {"left": "24px", "bottom": "0"})
+        hover_label(f"{sid}_name", 11, y + 5, 180, 34, name, STAKEHOLDER_INFO[name],
+                    {"left": "190px", "top": "0"} if i < 4 else {"left": "190px", "bottom": "0"},
+                    "font-size:12px;font-weight:bold;line-height:16px")
         for t in range(fin):
             add({"id": f"{sid}_fin_{t}", "x": 195 + t * 22, "y": y + 6, "width": 18, "height": 18,
                  "css": "border-radius:50%;background:#ffd400;border:1px solid #9a7d00",
@@ -315,8 +318,8 @@ def build(lib: Path):
     reset = []
     y = top_in + 36
     for _, name, key in INDICATORS:
-        label(f"lbl_{key}", x0 + 4, y, 312, 18, name, "font-size:13px;font-weight:bold;line-height:18px")
-        info_icon(f"info_{key}", x0 + 296, y, name, SCALE_INFO[key], {"right": "0", "bottom": "24px"})
+        hover_label(f"lbl_{key}", x0 + 4, y, 312, 18, name, SCALE_INFO[key], {"left": "0", "bottom": "22px"},
+                    "font-size:13px;font-weight:bold;line-height:18px")
         by = y + 19
         label(f"bar_{key}", bar_x, by, bar_w, bar_h, html_=(
             "<div style='position:relative;height:100%'>"
@@ -340,10 +343,8 @@ def build(lib: Path):
         y += 46
 
     # Civil unrest row: boxes 12 (red, left) to 2 (green, right)
-    label("unrest_lbl", x0 + 4, y + 2, 312, 18, "Civil unrest in the UK?",
-          "font-size:13px;font-weight:bold;line-height:18px")
-    info_icon("info_unrest", x0 + 296, y + 2, "Civil unrest in the UK", SCALE_INFO["unrest"],
-              {"right": "0", "bottom": "24px"})
+    hover_label("unrest_lbl", x0 + 4, y + 2, 312, 18, "Civil unrest in the UK?", SCALE_INFO["unrest"],
+                {"left": "0", "bottom": "22px"}, "font-size:13px;font-weight:bold;line-height:18px")
     box_w, box_h = 28, 24
     bx0 = x0 + (320 - 11 * box_w) / 2
     ry = y + 22
