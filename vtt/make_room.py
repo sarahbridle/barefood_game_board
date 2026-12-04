@@ -404,13 +404,16 @@ def build(lib: Path):
         button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 33, period(row["years"]),
                [{"func": "SET", "collection": tab_ids, "property": "tabBg", "value": TAB_OFF},
                 {"func": "SET", "collection": tab_ids, "property": "tabWeight", "value": "normal"},
+                {"func": "SET", "collection": tab_ids, "property": "height", "value": 33},
                 {"func": "SET", "collection": "thisButton", "property": "tabBg", "value": TAB_ON},
                 {"func": "SET", "collection": "thisButton", "property": "tabWeight", "value": "bold"},
+                # the chosen tab reaches a few pixels into the panel to hide the panel's top edge
+                {"func": "SET", "collection": "thisButton", "property": "height", "value": 37},
                 {"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
                 *set_round],
                css=("background:${PROPERTY tabBg};color:black;font-size:13px;font-weight:${PROPERTY tabWeight};"
                     "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;box-shadow:none;"
-                    "padding:0 6px"))
+                    "outline:none;padding:0 6px 4px 6px"))
         widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "z": 900})
 
     # Rounds
