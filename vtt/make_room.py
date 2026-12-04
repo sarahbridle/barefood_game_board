@@ -401,10 +401,13 @@ def build(lib: Path):
         # Folder-style tabs on top of the scenario panel. The chosen tab takes the panel's colour and
         # reaches one pixel down over the panel's top edge, so it looks joined to it.
         tab_ids = [f"scen_btn_{k}" for k in range(len(scenarios))]
-        button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 33, period(row["years"]),
+        button(f"scen_btn_{i}", round(sx + 10 + i * (bw - 5)), sy, round(bw - 5) - 6, 32, period(row["years"]),
                [{"func": "SET", "collection": tab_ids, "property": "tabBg", "value": TAB_OFF},
                 {"func": "SET", "collection": tab_ids, "property": "tabWeight", "value": "normal"},
                 {"func": "SET", "collection": tab_ids, "property": "tabShadow", "value": "none"},
+                # tabs that aren't chosen stop just above the panel, so its top edge shows beneath them
+                {"func": "SET", "collection": tab_ids, "property": "height", "value": 32},
+                {"func": "SET", "collection": "thisButton", "property": "height", "value": 33},
                 {"func": "SET", "collection": "thisButton", "property": "tabBg", "value": TAB_ON},
                 {"func": "SET", "collection": "thisButton", "property": "tabWeight", "value": "bold"},
                 # The chosen tab's sides stop exactly on the panel's top edge; a strip of panel colour
