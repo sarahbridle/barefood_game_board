@@ -25,6 +25,9 @@ import pandas as pd
 # Which "FSA status" values make it into the decks. Add "Reserve" here to include those.
 INCLUDE_STATUS = {"Keep", "New", "Revise"}
 
+# The "Barefood" title links here
+WEBSITE = "https://rootandreason.org.uk/barefood-a-serious-game/"
+
 # Starting (and maximum) tokens per stakeholder: (financial, political).
 # Same values as gui/status.py in the Streamlit app.
 STAKEHOLDERS = {
@@ -308,8 +311,10 @@ def build(lib: Path):
     hw = CARD_W + 2 * HOLDER_PAD
 
     # Title
-    label("title", 335, 2, 930, 38, "Barefood",
-          "font-size:26px;font-weight:bold;text-align:center;line-height:38px")
+    label("title", 335, 2, 930, 38, html_=(
+        f"<a href='{WEBSITE}' target='_blank' rel='noopener' "
+        "style='color:black;text-decoration:none;cursor:pointer'>Barefood</a>"),
+          css="font-size:26px;font-weight:bold;text-align:center;line-height:38px")
 
     # Crisis index (left)
     label("cr_head", 5, 8, 320, 40, html_=(
@@ -337,10 +342,10 @@ def build(lib: Path):
     TAB_STEP = (sx + sw - 6 - TAB_X0) / len(scenarios)
     label("scen_heading", sx + 4, sy + 2, 140, 30, "Scenarios",
           "font-size:20px;font-weight:bold;line-height:30px")
-    label("scenario_panel", sx, sy + 32, sw, 222, html_=(
+    label("scenario_panel", sx, sy + 32, sw, 214, html_=(
         "<div style='padding:8px;font-size:14px'>Choose a scenario above.</div>"),
         css={
-            "inline": "background:#efe7f3;border:1px solid black;border-radius:6px;overflow:hidden",
+            "inline": "background:#efe7f3;border:2px solid #333;border-radius:6px;overflow:hidden",
             " .bf-burn": {"position": "absolute", "inset": "0", "pointer-events": "none", "overflow": "hidden"},
             " .bf-glow": {"position": "absolute", "left": "0", "right": "0", "bottom": "0", "height": "100%",
                           "background": "linear-gradient(to top, rgba(255,90,0,0.55) 0%, rgba(255,150,40,0.30) 30%, "
@@ -383,8 +388,8 @@ def build(lib: Path):
         for j in range(1, 5):
             head = html.escape(clean(row[f"headline{j}"]))
             body = html.escape(clean(row[f"summary{j}"])).replace("\n\n", "<br>").replace("\n", " ")
-            cols.append(f"<div><div style='font-weight:bold;font-size:11px;margin-bottom:3px'>{head}</div>"
-                        f"<div style='font-size:8.6px;line-height:1.22'>{body}</div></div>")
+            cols.append(f"<div><div style='font-weight:bold;font-size:13px;margin-bottom:3px'>{head}</div>"
+                        f"<div style='font-size:10.2px;line-height:1.24'>{body}</div></div>")
         years = html.escape(period(row["years"]))
         is_unrest = "unrest" in clean(row["years"]).lower()
         if is_unrest:
@@ -410,7 +415,7 @@ def build(lib: Path):
                 {"func": "SET", "collection": tab_ids, "property": "tabShadow", "value": "none"},
                 # tabs that aren't chosen stop just above the panel, so its top edge shows beneath them
                 {"func": "SET", "collection": tab_ids, "property": "height", "value": 32},
-                {"func": "SET", "collection": "thisButton", "property": "height", "value": 33},
+                {"func": "SET", "collection": "thisButton", "property": "height", "value": 34},
                 {"func": "SET", "collection": "thisButton", "property": "tabBg", "value": TAB_ON},
                 {"func": "SET", "collection": "thisButton", "property": "tabWeight", "value": "bold"},
                 # The chosen tab's sides stop exactly on the panel's top edge; a strip of panel colour
@@ -420,7 +425,7 @@ def build(lib: Path):
                 {"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
                 *set_round],
                css=("background:${PROPERTY tabBg};color:black;font-size:13px;font-weight:${PROPERTY tabWeight};"
-                    "border:1px solid #333;border-bottom:none;border-radius:9px 9px 0 0;"
+                    "border:2px solid #333;border-bottom:none;border-radius:9px 9px 0 0;"
                     "box-shadow:${PROPERTY tabShadow};outline:none;padding:0 6px"))
         widgets[f"scen_btn_{i}"].update({"tabBg": TAB_OFF, "tabWeight": "normal", "tabShadow": "none",
                                          "layer": 2})
@@ -571,7 +576,7 @@ def build(lib: Path):
               layer=-2)
         hover_label(f"{sid}_name", 11, y + 5, 180, 34, name, STAKEHOLDER_INFO[name],
                     {"left": "190px", "top": "0"} if i < 4 else {"left": "190px", "bottom": "0"},
-                    "font-size:12px;font-weight:bold;line-height:16px")
+                    "font-size:15px;font-weight:bold;line-height:18px")
         for t in range(fin):
             token(f"{sid}_fin_{t}", "fin", 195 + t * 22, y + 6, 500 + t)
         for t in range(pol):
