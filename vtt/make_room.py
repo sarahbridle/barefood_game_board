@@ -470,10 +470,9 @@ def build(lib: Path):
             "var ok = ${a} && ${b}",
             {"func": "IF", "condition": "${ok}",
              "thenRoutine": [
-                 # spent tokens leave the game; the card goes into this round's Interventions box
-                 {"func": "SET", "collection": "kids", "property": "parent", "value": None},
-                 {"func": "SET", "collection": "kids", "property": "x", "value": OFF_X},
-                 {"func": "SET", "collection": "kids", "property": "y", "value": 0},
+                 # spent tokens stay locked in the card's slots as a record of the deal;
+                 # the card goes into this round's Interventions box
+                 {"func": "SET", "collection": "kids", "property": "movable", "value": False},
                  {"func": "MOVE", "collection": "DEFAULT", "to": "round_${rnd}_interventions"}],
              "elseRoutine": [
                  # not fully funded: tokens fly back to their team, the card goes back to the stack
