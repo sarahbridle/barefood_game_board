@@ -22,7 +22,7 @@ To restart, load the game again from the Game Shelf.
 - **Scenario**: four buttons along the top switch the shared scenario panel.
 - **Rounds 1 to 3**: a crisis area and an intervention area for each round.
 - **Stakeholders** (bottom left): yellow (financial) and green (political) tokens that players drag onto cards when they spend them.
-- **Scales** (bottom right): five scores from 0 to 12 with plus and minus buttons. The civil unrest threshold updates itself with the same formula as the Streamlit app, `12 - int(average * 10 / 12)`, and the facilitator can override it. **Roll!** rolls two dice and reports whether civil unrest is triggered (threshold higher than the roll).
+- **Scales** (bottom right), drawn like the mural: a red-to-green bar for each scale with a white marker that players drag along it (13 positions, no numbers shown). The red ring on the civil unrest row (12 to 2) moves by itself when a marker moves, using the same formula as the Streamlit app, `12 - int(average * 10 / 12)`, and the facilitator can drag the ring to override it. **Roll!** rolls two dice and reports whether civil unrest is triggered (ring higher than the roll). **Reset scales** puts every marker back in the middle.
 
 ## Updating the cards
 
