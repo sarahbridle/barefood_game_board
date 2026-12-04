@@ -74,6 +74,13 @@ EFFECT_STYLE = {
 }
 
 CARD_W, CARD_H = 150, 240
+MAX_SLOTS, SLOT_SIZE, SLOT_STEP, SLOT_Y = 4, 16, 17, 53
+SLOT_X0 = {"f": 5, "p": 77}            # first financial / political slot on an intervention card
+TOKEN = 18                              # token size; tokens snap one pixel up-left of a slot
+FUNDED_CSS = ("border:4px solid #1fa84a;border-radius:8px;box-shadow:inset 0 0 14px #7fe39a,0 0 12px #1fa84a;"
+              "box-sizing:border-box;pointer-events:none")
+NOT_FUNDED_CSS = "display:none"
+OFF_X = 2600                            # parking spot off the board for spent tokens
 HOLDER_PAD = 4  # VTT's default dropOffsetX / dropOffsetY
 
 widgets = {}
@@ -93,6 +100,16 @@ def label(id, x, y, w, h, text=None, css="", html_=None, layer=None):
     if layer is not None:
         d["layer"] = layer
     return add(d)
+
+
+def token(id, kind, x, y, z):
+    """A stakeholder's financial (yellow circle) or political (green square) token.
+    homeX/homeY is where it goes back to; fly and fade let routines animate it into the bin."""
+    look = ("border-radius:50%;background:#ffd400;border:1px solid #9a7d00" if kind == "fin"
+            else "border-radius:3px;background:#34c759;border:1px solid #1d7a35")
+    return add({"id": id, "x": x, "y": y, "width": TOKEN, "height": TOKEN, "z": z, "layer": 2,
+                "tokenType": kind, "homeX": x, "homeY": y, "fly": "none", "fade": 1,
+                "css": look + ";box-sizing:border-box;opacity:${PROPERTY fade};transition:${PROPERTY fly}"})
 
 
 def hover_label(id, x, y, w, h, name, desc, place, text_css):
@@ -142,8 +159,15 @@ def card_type_props(row, kind):
         p[key + "Css"] = (f"background:{bg};color:{fg};border-radius:3px;padding-left:4px;"
                           "box-sizing:border-box;line-height:13px;font-weight:500")
     if kind == "intervention":
-        p["fin"] = clean(row["financial support"]).replace(" ", "")
-        p["pol"] = clean(row["political support"]).replace(" ", "")
+        # The sheet writes costs as filled and empty tokens (e.g. three yellow, one grey).
+        # Only the filled ones are the cost; they become outlined slots that tokens fill.
+        p["finNeed"] = clean(row["financial support"]).count("\U0001F7E1")
+        p["polNeed"] = clean(row["political support"]).count("\U0001F7E9")
+        for k in range(MAX_SLOTS):
+            p[f"f{k}Css"] = ("border:2px dashed #c9a000;border-radius:50%;background:#fff8d6;box-sizing:border-box"
+                             if k < p["finNeed"] else "display:none")
+            p[f"p{k}Css"] = ("border:2px dashed #23893f;border-radius:3px;background:#e3f8e8;box-sizing:border-box"
+                             if k < p["polNeed"] else "display:none")
     return p
 
 
@@ -158,14 +182,15 @@ def face_template(kind):
     }]
     y = 43
     if kind == "intervention":
-        for i, (prop, cap) in enumerate((("fin", "Financial"), ("pol", "Political"))):
-            x = 5 + i * 70
-            objs.append({"type": "text", "x": x, "y": y, "width": 68, "height": 9,
-                         "fontSize": 7, "textAlign": "left", "color": "#333", "value": cap})
-            objs.append({"type": "text", "x": x, "y": y + 9, "width": 68, "height": 11,
-                         "fontSize": 8, "textAlign": "left", "color": "black",
-                         "dynamicProperties": {"value": prop}})
-        y += 23
+        for i, (prop, cap) in enumerate((("f", "Financial"), ("p", "Political"))):
+            x0s = SLOT_X0[prop]
+            objs.append({"type": "text", "x": x0s, "y": y, "width": 68, "height": 9,
+                         "fontSize": 7, "textAlign": "left", "color": "black", "value": cap})
+            for k in range(MAX_SLOTS):
+                objs.append({"type": "text", "x": x0s + k * SLOT_STEP, "y": SLOT_Y, "width": SLOT_SIZE,
+                             "height": SLOT_SIZE, "fontSize": 1, "value": "",
+                             "dynamicProperties": {"css": f"{prop}{k}Css"}})
+        y += 27
     for _, _, key in INDICATORS:
         objs.append({"type": "text", "x": 5, "y": y, "width": CARD_W - 10, "height": 13,
                      "fontSize": 8, "textAlign": "left", "color": "black",
@@ -175,8 +200,57 @@ def face_template(kind):
                  "fontSize": 6.3, "textAlign": "left", "color": "black",
                  "css": "line-height:1.2;white-space:pre-line;overflow:hidden",
                  "dynamicProperties": {"value": "desc"}})
+    if kind == "intervention":
+        # Green frame shown once every slot is filled
+        objs.append({"type": "text", "x": 0, "y": 0, "width": CARD_W, "height": CARD_H, "fontSize": 1,
+                     "value": "", "dynamicProperties": {"css": "fundCss"}})
     return [{"objects": objs, "border": False, "radius": 8,
              "css": "background:#f6f6f6;border:2px solid black;box-sizing:border-box"}]
+
+
+def token_layout_routine():
+    """Runs on an intervention card: lines its tokens up in the slots and shows the green frame when full."""
+    r = [{"func": "SELECT", "property": "parent", "value": "${PROPERTY id}", "collection": "kids"}]
+    for kind, pre in (("fin", "f"), ("pol", "p")):
+        r += [{"func": "SELECT", "source": "kids", "property": "tokenType", "value": kind, "collection": f"k{pre}"},
+              {"func": "COUNT", "collection": f"k{pre}", "variable": f"n{pre}"},
+              "var i = 0",
+              {"func": "FOREACH", "collection": f"k{pre}", "loopRoutine": [
+                  f"var px = ${{i}} * {SLOT_STEP}",
+                  f"var px = ${{px}} + {SLOT_X0[pre] - 1}",
+                  {"func": "SET", "collection": "DEFAULT", "property": "x", "value": "${px}"},
+                  {"func": "SET", "collection": "DEFAULT", "property": "y", "value": SLOT_Y - 1},
+                  "var i = ${i} + 1"]}]
+    r += ["var a = ${nf} == ${PROPERTY finNeed}",
+          "var b = ${np} == ${PROPERTY polNeed}",
+          "var ok = ${a} && ${b}",
+          {"func": "IF", "condition": "${ok}",
+           "thenRoutine": [{"func": "SET", "collection": "thisButton", "property": "fundCss", "value": FUNDED_CSS}],
+           "elseRoutine": [{"func": "SET", "collection": "thisButton", "property": "fundCss",
+                            "value": NOT_FUNDED_CSS}]}]
+    return r
+
+
+def token_enter_routine():
+    """A token dropped on a card: send it home if that kind of slot is already full, then tidy the slots."""
+    return [
+        {"func": "GET", "collection": "child", "property": "tokenType", "variable": "t"},
+        {"func": "SELECT", "property": "parent", "value": "${PROPERTY id}", "collection": "kids"},
+        {"func": "SELECT", "source": "kids", "property": "tokenType", "value": "${t}", "collection": "same"},
+        {"func": "COUNT", "collection": "same", "variable": "n"},
+        "var isFin = ${t} == 'fin'",
+        {"func": "IF", "condition": "${isFin}",
+         "thenRoutine": ["var need = ${PROPERTY finNeed}"],
+         "elseRoutine": ["var need = ${PROPERTY polNeed}"]},
+        "var over = ${n} > ${need}",
+        {"func": "IF", "condition": "${over}", "thenRoutine": [
+            {"func": "GET", "collection": "child", "property": "homeX", "variable": "hx"},
+            {"func": "GET", "collection": "child", "property": "homeY", "variable": "hy"},
+            {"func": "SET", "collection": "child", "property": "parent", "value": None},
+            {"func": "SET", "collection": "child", "property": "x", "value": "${hx}"},
+            {"func": "SET", "collection": "child", "property": "y", "value": "${hy}"}]},
+        *token_layout_routine(),
+    ]
 
 
 def build_deck(kind, df, deck_id, deck_x, index_holders):
@@ -185,9 +259,16 @@ def build_deck(kind, df, deck_id, deck_x, index_holders):
     card_types = {}
     for _, row in df.iterrows():
         card_types[f"{prefix}{int(row['id']):03d}"] = card_type_props(row, kind)
+    defaults = {"width": CARD_W, "height": CARD_H, "enlarge": 2.2}
+    if kind == "intervention":
+        defaults.update({
+            "dropTarget": [{"tokenType": "fin"}, {"tokenType": "pol"}],
+            "fundCss": NOT_FUNDED_CSS,
+            "enterRoutine": token_enter_routine(),
+            "leaveRoutine": token_layout_routine(),
+        })
     add({"type": "deck", "id": deck_id, "x": deck_x, "y": 1100,
-         "cardDefaults": {"width": CARD_W, "height": CARD_H, "enlarge": 2.2},
-         "faceTemplates": face_template(kind), "cardTypes": card_types})
+         "cardDefaults": defaults, "faceTemplates": face_template(kind), "cardTypes": card_types})
 
     # Lay the cards face up in the index holders, sorted by title
     names = sorted(card_types, key=lambda k: card_types[k]["title"].lower())
@@ -196,7 +277,7 @@ def build_deck(kind, df, deck_id, deck_x, index_holders):
         chunk = names[h * per:(h + 1) * per]
         step = widgets[holder_id]["stackOffsetY"]
         for i, ct in enumerate(chunk):
-            add({"type": "card", "id": f"{ct}", "deck": deck_id, "cardType": ct,
+            add({"type": "card", "id": f"{ct}", "deck": deck_id, "cardType": ct, "home": holder_id,
                  "parent": holder_id, "x": HOLDER_PAD, "y": HOLDER_PAD + i * step, "z": i + 1})
     return len(names), per
 
@@ -302,8 +383,17 @@ def build(lib: Path):
                  f"<div style='font-weight:bold;font-size:13px;margin-bottom:4px'>Scenario: {years}</div>"
                  "<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:10px'>"
                  + "".join(cols) + "</div></div>")
+        if is_unrest:
+            # After the Unrest is played in the round after the one where unrest broke out
+            set_round = ["var rr = ${PROPERTY round OF neg_table} + 1", "var rr = min ${rr} 3"]
+        else:
+            set_round = [f"var rr = {i + 1}"]
+        set_round += [{"func": "SET", "collection": ["neg_table"], "property": "round", "value": "${rr}"},
+                      {"func": "SET", "collection": ["neg_commit"], "property": "text",
+                       "value": "Fund and add to Round ${rr}"}]
         button(f"scen_btn_{i}", round(sx + i * bw), sy, round(bw) - 4, 28, clean(row["years"]),
-               [{"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel}],
+               [{"func": "SET", "collection": ["scenario_panel"], "property": "html", "value": panel},
+                *set_round],
                css="background:#c9b7d2;color:black;font-size:13px;border-radius:5px")
 
     # Rounds
@@ -320,6 +410,120 @@ def build(lib: Path):
                  "color": bg, "stackOffsetX": 34, "alignChildren": True,
                  "dropTarget": {"type": "card"}})
 
+    # Negotiating table: a wooden table that covers the rounds during the negotiation phase.
+    # Teams drag intervention cards onto it and fill each card's slots with tokens.
+    # "Fund" moves fully funded cards into the current round, sends the rest home and bins loose tokens.
+    TX, TY, TW, TH = 335, 300, 925, 690
+    HIDE = 3000                              # added to x while the table is put away
+    table_ids = ["neg_table", "neg_commit", "neg_close", "neg_bin", "neg_hint"]
+    add({"type": "holder", "id": "neg_table", "x": TX + HIDE, "y": TY, "width": TW, "height": TH,
+         "layer": 1, "round": 1, "color": "transparent", "text": "",
+         "dropTarget": {"type": "card"}, "alignChildren": True,
+         "dropOffsetX": 22, "dropOffsetY": 70, "stackOffsetX": 150,
+         "css": {
+             "inline": ("background:"
+                        "repeating-linear-gradient(92deg, rgba(255,255,255,0.05) 0 2px, rgba(0,0,0,0) 2px 11px),"
+                        "repeating-linear-gradient(88deg, rgba(60,30,10,0.18) 0 1px, rgba(0,0,0,0) 1px 23px),"
+                        "linear-gradient(180deg, #a8703f 0%, #8f5a2e 40%, #9c6334 70%, #7d4c25 100%);"
+                        "border:12px solid #5a361a;border-radius:22px;box-sizing:border-box;"
+                        "box-shadow:0 12px 30px rgba(0,0,0,0.45), inset 0 0 40px rgba(40,20,5,0.55)"),
+             "::before": {"content": "'Negotiating table'", "position": "absolute", "left": "0", "right": "0",
+                          "top": "10px", "text-align": "center", "font": "bold 34px Georgia, serif",
+                          "color": "#fbecd0", "letter-spacing": "1px",
+                          "text-shadow": "0 2px 0 #4a2a10, 0 0 12px rgba(0,0,0,0.5)"},
+         }})
+    label("neg_hint", TX + 24 + HIDE, TY + 322, 560, 60, html_=(
+        "<div style='color:#fbecd0;font-size:14px;line-height:1.45'>"
+        "<b>Drag intervention cards onto the table.</b><br>"
+        "Drop tokens on a card to fill its slots. A card turns green when it is fully funded.<br>"
+        "Tokens left loose on the table go in the bin when you press Fund.</div>"),
+        css="background:transparent", layer=2)
+    add({"id": "neg_bin", "x": TX + TW - 130 + HIDE, "y": TY + TH - 150, "width": 100, "height": 120,
+         "movable": False, "layer": 2,
+         "html": ("<div style='position:absolute;left:8px;right:8px;top:6px;height:12px;background:#4b5058;"
+                  "border-radius:6px 6px 2px 2px'></div>"
+                  "<div style='position:absolute;left:38px;right:38px;top:0;height:8px;background:#4b5058;"
+                  "border-radius:4px 4px 0 0'></div>"
+                  "<div style='position:absolute;left:14px;right:14px;top:20px;bottom:0;"
+                  "background:repeating-linear-gradient(90deg,#6b717b 0 6px,#5a6069 6px 14px);"
+                  "border-radius:0 0 10px 10px'></div>"
+                  "<div style='position:absolute;left:0;right:0;bottom:-20px;text-align:center;color:#fbecd0;"
+                  "font-size:12px'>Bin</div>"),
+         "css": "background:transparent;overflow:visible"})
+    BIN_X, BIN_Y = TX + TW - 130 + 41, TY + TH - 150 + 60
+
+    # Commit: fund cards, return the rest, bin loose tokens, put the table away
+    fund = [
+        {"func": "SELECT", "property": "parent", "value": "neg_table", "collection": "tableCards"},
+        "var rnd = ${PROPERTY round OF neg_table}",
+        {"func": "FOREACH", "collection": "tableCards", "loopRoutine": [
+            "var cid = ${widgetID}",
+            {"func": "SELECT", "property": "parent", "value": "${cid}", "collection": "kids"},
+            {"func": "SELECT", "source": "kids", "property": "tokenType", "value": "fin", "collection": "kf"},
+            {"func": "COUNT", "collection": "kf", "variable": "nf"},
+            {"func": "SELECT", "source": "kids", "property": "tokenType", "value": "pol", "collection": "kp"},
+            {"func": "COUNT", "collection": "kp", "variable": "np"},
+            "var fneed = ${PROPERTY finNeed OF $cid}",
+            "var pneed = ${PROPERTY polNeed OF $cid}",
+            "var a = ${nf} == ${fneed}",
+            "var b = ${np} == ${pneed}",
+            "var ok = ${a} && ${b}",
+            {"func": "IF", "condition": "${ok}",
+             "thenRoutine": [
+                 # spent tokens leave the game; the card goes into this round's Interventions box
+                 {"func": "SET", "collection": "kids", "property": "parent", "value": None},
+                 {"func": "SET", "collection": "kids", "property": "x", "value": OFF_X},
+                 {"func": "SET", "collection": "kids", "property": "y", "value": 0},
+                 {"func": "MOVE", "collection": "DEFAULT", "to": "round_${rnd}_interventions"}],
+             "elseRoutine": [
+                 # not fully funded: tokens fly back to their team, the card goes back to the stack
+                 {"func": "SET", "collection": "kids", "property": "fly", "value": "transform 0.7s ease-in-out"},
+                 {"func": "FOREACH", "collection": "kids", "loopRoutine": [
+                     "var hx = ${PROPERTY homeX OF $widgetID}",
+                     "var hy = ${PROPERTY homeY OF $widgetID}",
+                     {"func": "SET", "collection": "DEFAULT", "property": "parent", "value": None},
+                     {"func": "SET", "collection": "DEFAULT", "property": "x", "value": "${hx}"},
+                     {"func": "SET", "collection": "DEFAULT", "property": "y", "value": "${hy}"}]},
+                 "var home = ${PROPERTY home OF $cid}",
+                 {"func": "MOVE", "collection": "DEFAULT", "to": "${home}"}]},
+        ]},
+        # loose tokens lying on the table go into the bin
+        {"func": "SELECT", "property": "tokenType", "value": "fin", "collection": "tk"},
+        {"func": "SELECT", "property": "tokenType", "value": "pol", "collection": "tk", "mode": "add"},
+        {"func": "SELECT", "source": "tk", "property": "parent", "value": None, "collection": "loose"},
+        {"func": "SELECT", "source": "loose", "property": "x", "relation": ">=", "value": TX, "collection": "loose"},
+        {"func": "SELECT", "source": "loose", "property": "x", "relation": "<=", "value": TX + TW, "collection": "loose"},
+        {"func": "SELECT", "source": "loose", "property": "y", "relation": ">=", "value": TY, "collection": "loose"},
+        {"func": "SET", "collection": "loose", "property": "fly",
+         "value": "transform 0.8s cubic-bezier(.5,-0.3,.9,.6), opacity 0.4s ease-in 0.7s"},
+        {"func": "SET", "collection": "loose", "property": "x", "value": BIN_X},
+        {"func": "SET", "collection": "loose", "property": "y", "value": BIN_Y},
+        {"func": "SET", "collection": "loose", "property": "fade", "value": 0},
+        {"func": "DELAY", "milliseconds": 1300},
+        {"func": "SET", "collection": "loose", "property": "fly", "value": "none"},
+        {"func": "SET", "collection": "loose", "property": "x", "value": OFF_X},
+        {"func": "SET", "collection": "tk", "property": "fly", "value": "none"},
+        # put the table away
+        *[{"func": "SET", "collection": [i], "property": "x", "value": widgets[i]["x"]} for i in
+          ("neg_table", "neg_hint", "neg_bin")],
+        {"func": "SET", "collection": ["neg_commit"], "property": "x", "value": TX + TW - 330 + HIDE},
+        {"func": "SET", "collection": ["neg_close"], "property": "x", "value": TX + 24 + HIDE},
+    ]
+    button("neg_commit", TX + TW - 330 + HIDE, TY + TH - 72, 180, 46, "Fund and add to Round 1", fund,
+           css="font-size:15px;font-weight:bold;background:#1f8a3c;border-color:#0f5a22")
+    widgets["neg_commit"]["layer"] = 2
+    close = [*[{"func": "SET", "collection": [i], "property": "x", "value": widgets[i]["x"]} for i in
+               ("neg_table", "neg_hint", "neg_bin")],
+             {"func": "SET", "collection": ["neg_commit"], "property": "x", "value": TX + TW - 330 + HIDE},
+             {"func": "SET", "collection": ["neg_close"], "property": "x", "value": TX + 24 + HIDE}]
+    button("neg_close", TX + 24 + HIDE, TY + TH - 72, 200, 46, "Close table (keep cards)", close,
+           css="font-size:13px;background:#6b4423;border-color:#3e2410")
+    widgets["neg_close"]["layer"] = 2
+    open_table = [{"func": "SET", "collection": [i], "property": "x", "value": widgets[i]["x"] - HIDE}
+                  for i in table_ids]
+    button("neg_open", TX, TY + 32 + 2 * (CARD_H + 2 * HOLDER_PAD) + 18 + 12, 300, 40, "Negotiation phase",
+           open_table, css="font-size:16px;font-weight:bold;background:#8f5a2e;border-color:#5a361a")
+
     # Stakeholders and tokens (bottom left)
     top = 55 + CARD_H + 2 * HOLDER_PAD + (per_cr - 1) * step + 12
     box_h = (995 - top) / len(STAKEHOLDERS)
@@ -334,13 +538,9 @@ def build(lib: Path):
                     {"left": "190px", "top": "0"} if i < 4 else {"left": "190px", "bottom": "0"},
                     "font-size:12px;font-weight:bold;line-height:16px")
         for t in range(fin):
-            add({"id": f"{sid}_fin_{t}", "x": 195 + t * 22, "y": y + 6, "width": 18, "height": 18,
-                 "css": "border-radius:50%;background:#ffd400;border:1px solid #9a7d00",
-                 "z": 500 + t})
+            token(f"{sid}_fin_{t}", "fin", 195 + t * 22, y + 6, 500 + t)
         for t in range(pol):
-            add({"id": f"{sid}_pol_{t}", "x": 195 + t * 22, "y": y + 30, "width": 18, "height": 18,
-                 "css": "border-radius:3px;background:#34c759;border:1px solid #1d7a35",
-                 "z": 500 + t})
+            token(f"{sid}_pol_{t}", "pol", 195 + t * 22, y + 30, 500 + t)
 
     # Scales and civil unrest (bottom right), drawn like the mural:
     # a red-to-green bar per scale with a draggable white marker (13 positions, 0 to 12),
