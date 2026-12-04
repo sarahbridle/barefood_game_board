@@ -244,9 +244,46 @@ def build(lib: Path):
 
     # Scenario: one shared panel, four buttons that switch it
     sx, sy, sw = 335, 44, 930
+    # The panel's css also holds the animated flames used behind the After the Unrest scenario
     label("scenario_panel", sx, sy + 32, sw, 222, html_=(
         "<div style='padding:8px;font-size:14px'>Choose a scenario above.</div>"),
-        css="background:#efe7f3;border:1px solid black;border-radius:6px;overflow:hidden")
+        css={
+            "inline": "background:#efe7f3;border:1px solid black;border-radius:6px;overflow:hidden",
+            " .bf-burn": {"position": "absolute", "inset": "0", "pointer-events": "none", "overflow": "hidden"},
+            " .bf-glow": {"position": "absolute", "left": "0", "right": "0", "bottom": "0", "height": "100%",
+                          "background": "linear-gradient(to top, rgba(255,90,0,0.55) 0%, rgba(255,150,40,0.30) 30%, "
+                                        "rgba(255,200,120,0.10) 60%, rgba(255,255,255,0) 85%)",
+                          "animation": "bfPulse 3s ease-in-out infinite alternate"},
+            " .bf-tongue": {"position": "absolute", "bottom": "-12px",
+                            "border-radius": "50% 50% 30% 30% / 70% 70% 30% 30%",
+                            "background": "radial-gradient(ellipse at 50% 90%, rgba(255,240,170,0.9) 0%, "
+                                          "rgba(255,170,0,0.75) 30%, rgba(255,70,0,0.45) 60%, rgba(255,40,0,0) 75%)",
+                            "filter": "blur(4px)", "transform-origin": "50% 100%", "opacity": "0.75",
+                            "animation-name": "bfLick", "animation-iteration-count": "infinite",
+                            "animation-direction": "alternate", "animation-timing-function": "ease-in-out"},
+            " .bf-spark": {"position": "absolute", "bottom": "0", "width": "4px", "height": "4px",
+                           "border-radius": "50%", "background": "#ffcf5a", "box-shadow": "0 0 6px #ff7a00",
+                           "opacity": "0", "animation-name": "bfSpark", "animation-iteration-count": "infinite",
+                           "animation-timing-function": "ease-out"},
+            " .bf-content": {"position": "relative", "z-index": "1"},
+            "@keyframes bfPulse": {"0%": {"opacity": "0.75"}, "100%": {"opacity": "1"}},
+            "@keyframes bfLick": {"0%": {"transform": "scale(1, 1) skewX(-4deg)"},
+                                  "100%": {"transform": "scale(1.1, 0.82) skewX(5deg)"}},
+            "@keyframes bfSpark": {"0%": {"transform": "translateY(0)", "opacity": "0"},
+                                   "20%": {"opacity": "1"},
+                                   "100%": {"transform": "translateY(-170px) translateX(18px)", "opacity": "0"}},
+        })
+    import random as _random
+    _r = _random.Random(11)
+    burn = ("<div class='bf-burn'><div class='bf-glow'></div>"
+            + "".join(f"<div class='bf-tongue' style='left:{round(-40 + k * 990 / 18 + _r.randint(-12, 12))}px;"
+                      f"width:{_r.randint(70, 120)}px;height:{_r.randint(45, 85)}px;"
+                      f"animation-duration:{_r.randint(500, 900)}ms;animation-delay:{_r.randint(0, 400)}ms'></div>"
+                      for k in range(18))
+            + "".join(f"<div class='bf-spark' style='left:{_r.randint(10, 920)}px;"
+                      f"animation-duration:{_r.randint(2200, 3800)}ms;animation-delay:{_r.randint(0, 3000)}ms'></div>"
+                      for _ in range(14))
+            + "</div>")
     widgets["scenario_panel"]["enlarge"] = 1.6
     bw = sw / len(scenarios)
     for i, (_, row) in enumerate(scenarios.iterrows()):
@@ -257,7 +294,11 @@ def build(lib: Path):
             cols.append(f"<div><div style='font-weight:bold;font-size:11px;margin-bottom:3px'>{head}</div>"
                         f"<div style='font-size:8.6px;line-height:1.22'>{body}</div></div>")
         years = html.escape(clean(row["years"]))
-        panel = ("<div style='padding:6px 8px'>"
+        is_unrest = "unrest" in clean(row["years"]).lower()
+        if is_unrest:
+            unrest_btn = f"scen_btn_{i}"
+        panel = ((burn if is_unrest else "")
+                 + "<div class='bf-content' style='padding:6px 8px'>"
                  f"<div style='font-weight:bold;font-size:13px;margin-bottom:4px'>Scenario: {years}</div>"
                  "<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:10px'>"
                  + "".join(cols) + "</div></div>")
@@ -446,6 +487,7 @@ def build(lib: Path):
          "thenRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#ff8080;padding:3px 6px;border-radius:4px'>"
                                    "<b>Rolled ${r} against ${thr}: civil unrest is triggered and we play the After the Unrest scenario</b></div>"},
+                         {"func": "CLICK", "collection": [unrest_btn]},
                          *fire_show],
          "elseRoutine": [{"func": "SET", "collection": ["roll_result"], "property": "html",
                           "value": "<div style='background:#a8f0c4;padding:3px 6px;border-radius:4px'>"
@@ -455,10 +497,10 @@ def build(lib: Path):
         *reset,
         {"func": "CLICK", "collection": ["calc_unrest"]},
         {"func": "SET", "collection": ["roll_result"], "property": "html",
-         "value": "Roll two dice. If the ring is higher than the roll, civil unrest is triggered and we play the After the Unrest scenario."},
+         "value": "Roll two dice. If the roll is lower than the ring, civil unrest is triggered and we play the After the Unrest scenario."},
     ], css="font-size:12px")
     label("roll_result", x0 + 4, y + 46, 312, 40,
-          html_="Roll two dice. If the ring is higher than the roll, civil unrest is triggered and we play the After the Unrest scenario.",
+          html_="Roll two dice. If the roll is lower than the ring, civil unrest is triggered and we play the After the Unrest scenario.",
           css="font-size:11px;line-height:1.3")
     # Hidden helper that recalculates the threshold; the markers click it when they move
     button("calc_unrest", 2100, 0, 60, 30, "calc", calc)
